@@ -1,0 +1,30 @@
+# PaddleOCR 版本依赖（GPU 加速版）
+# 安装命令: pip install -r requirements-paddle.txt
+
+# Web 框架
+Flask>=2.3.0
+Werkzeug>=2.3.0
+
+# 文档解析
+pdfplumber>=0.10.0
+python-docx>=1.0.0
+
+# 中文人名提取
+jieba>=0.42.1
+
+# 图像与 HTTP
+Pillow>=10.0.0
+requests>=2.31.0
+
+# MySQL 客户端
+PyMySQL>=1.1.0
+
+# ─── PaddleOCR ───
+# CPU 版（默认，普通环境可用）
+paddleocr>=2.7.0
+paddlepaddle>=2.6.0
+
+# 如需 GPU 加速，请用以下命令替换 paddlepaddle 为 GPU 版（按 CUDA 版本选择）：
+#   CUDA 11.8:  python -m pip install paddlepaddle-gpu==2.6.1.post118 -i https://mirror.baidu.com/pypi/simple
+#   CUDA 12.0:  python -m pip install paddlepaddle-gpu==2.6.1.post120 -i https://mirror.baidu.com/pypi/simple
+# 详见: https://www.paddlepaddle.org.cn/install/quick

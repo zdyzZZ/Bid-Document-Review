@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>标书交叉审核</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #0B0E14;
+    --surface: #141820;
+    --surface2: #1C2029;
+    --border: #262B36;
+    --accent: #4C8BF5;
+    --accent-dim: rgba(76,139,245,0.12);
+    --red: #E5534B;
+    --red-bg: rgba(229,83,75,0.08);
+    --red-border: rgba(229,83,75,0.22);
+    --green: #3FB950;
+    --green-bg: rgba(63,185,80,0.1);
+    --yellow: #D29922;
+    --orange: #F7931E;
+    --orange-bg: rgba(247,147,30,0.08);
+    --orange-border: rgba(247,147,30,0.3);
+    --purple: #A78BFA;
+    --purple-bg: rgba(167,139,250,0.08);
+    --purple-border: rgba(167,139,250,0.25);
+    --text: #E2E8F0;
+    --text2: #A8B2C1;   /* 稍亮的次要文字 */
+    --text3: #7A8396;   /* 原先太暗，提亮 */
+    --hint: #8B95A8;    /* 提示文字专用色 */
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Noto Sans SC', -apple-system, sans-serif;
+    --radius: 8px;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    padding: 32px 16px 80px;
+  }
+
+  .wrap { max-width: 720px; margin: 0 auto; }
+
+  /* Header */
+  header { margin-bottom: 32px; }
+  header h1 {
+    font-size: 22px; font-weight: 700; letter-spacing: -0.02em;
+    display: flex; align-items: center; gap: 10px;
+  }
+  header h1 .icon {
+    width: 30px; height: 30px; border-radius: 6px;
+    background: linear-gradient(135deg, var(--accent), #3A6BC5);
+    display: flex; align-items: center; justify-content: center; font-size: 15px;
+  }
+  header p { color: var(--text2); font-size: 13px; margin-top: 4px; padding-left: 40px; }
+
+  /* Upload zone */
+  .upload-zone {
+    border: 2px dashed var(--border); border-radius: var(--radius);
+    padding: 36px 20px; text-align: center; cursor: pointer;
+    transition: border-color .2s, background .2s;
+  }
+  .upload-zone:hover, .upload-zone.dragover {
+    border-color: var(--accent); background: var(--accent-dim);
+  }
+  .upload-zone input { display: none; }
+  .upload-zone .emoji { font-size: 30px; margin-bottom: 8px; }
+  .upload-zone .label { font-weight: 600; font-size: 14px; }
+  .upload-zone .hint { font-size: 12px; color: var(--hint); margin-top: 4px; }
+
+  /* File chips */
+  .file-list { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+  .file-chip {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 12px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 6px; font-size: 13px;
+    animation: fadeIn .25s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; } }
+  @keyframes fadeOut { from { opacity: 1; max-height: 300px; } to { opacity: 0; max-height: 0; padding: 0; margin: 0; overflow: hidden; } }
+  .file-chip .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-chip .size { color: var(--text3); font-family: var(--mono); font-size: 11px; }
+  .file-chip .remove {
+    background: none; border: none; color: var(--text3); font-size: 16px;
+    cursor: pointer; padding: 0 4px; line-height: 1;
+  }
+  .file-chip .remove:hover { color: var(--red); }
+
+  /* Input sections */
+  .input-section { margin-top: 16px; }
+  .input-section label {
+    display: block; font-size: 11px; font-weight: 600;
+    color: var(--text2); text-transform: uppercase;
+    letter-spacing: 0.06em; font-family: var(--mono); margin-bottom: 6px;
+  }
+  .input-section textarea, .input-section input[type="text"], .input-section input[type="password"] {
+    width: 100%; padding: 10px 12px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 6px; color: var(--text);
+    font-family: var(--sans); font-size: 13px;
+    outline: none;
+  }
+  .input-section textarea { resize: vertical; }
+  .input-section textarea:focus, .input-section input:focus { border-color: var(--accent); }
+  .input-section .tip { font-size: 11px; color: var(--hint); margin-top: 4px; }
+
+  /* Collapsible config */
+  .config-toggle {
+    display: flex; align-items: center; gap: 6px;
+    margin-top: 18px; cursor: pointer; user-select: none;
+    font-size: 12px; font-weight: 600; color: var(--purple);
+    font-family: var(--mono); letter-spacing: 0.04em;
+  }
+  .config-toggle .arrow { transition: transform .2s; display: inline-block; }
+  .config-toggle.open .arrow { transform: rotate(90deg); }
+  .config-panel {
+    max-height: 0; overflow: hidden;
+    transition: max-height .3s ease, opacity .3s ease;
+    opacity: 0;
+  }
+  .config-panel.open { max-height: 400px; opacity: 1; }
+  .config-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    margin-top: 10px;
+  }
+  .config-grid .full { grid-column: 1 / -1; }
+
+  /* OCR mode selector */
+  .ocr-mode-opt {
+    flex: 1; min-width: 120px;
+    display: flex; flex-direction: column; gap: 2px;
+    padding: 10px 12px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 6px;
+    cursor: pointer; transition: all .2s;
+    position: relative;
+  }
+  .ocr-mode-opt input { position: absolute; opacity: 0; }
+  .ocr-mode-opt .ocr-opt-title {
+    font-size: 13px; font-weight: 600; color: var(--text);
+  }
+  .ocr-mode-opt .ocr-opt-hint {
+    font-size: 11px; color: var(--hint);
+  }
+  .ocr-mode-opt.selected {
+    border-color: var(--accent); background: var(--accent-dim);
+  }
+  .ocr-mode-opt.selected .ocr-opt-title { color: var(--accent); }
+  .ocr-mode-opt:hover { border-color: var(--accent); }
+
+  /* Progress panel */
+  .progress-panel {
+    margin-top: 14px; padding: 16px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius);
+    animation: fadeIn .25s ease;
+  }
+  .progress-bar-wrap {
+    width: 100%; height: 8px; background: var(--border);
+    border-radius: 4px; overflow: hidden;
+    margin-bottom: 10px;
+  }
+  .progress-bar {
+    height: 100%; background: linear-gradient(90deg, var(--accent), #6FA8FA);
+    width: 0%; transition: width .3s ease;
+    border-radius: 4px;
+    box-shadow: 0 0 8px rgba(76,139,245,0.4);
+  }
+  .progress-info {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; color: var(--text2); gap: 8px;
+  }
+  .progress-info .pct {
+    font-family: var(--mono); font-weight: 700;
+    color: var(--accent); font-size: 13px;
+  }
+  .progress-msg {
+    font-size: 12px; color: var(--hint);
+    margin-top: 6px; font-family: var(--mono);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  /* Buttons */
+  .btn {
+    display: block; width: 100%; margin-top: 16px;
+    padding: 13px 20px; border: none; border-radius: var(--radius);
+    font-size: 14px; font-weight: 700; font-family: var(--sans);
+    cursor: pointer; letter-spacing: 0.02em; transition: opacity .2s;
+  }
+  .btn:disabled { opacity: .35; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:not(:disabled):hover { opacity: .88; }
+  .btn-ai {
+    background: linear-gradient(135deg, #7C3AED, #4F46E5); color: #fff;
+    margin-top: 12px;
+  }
+  .btn-ai:not(:disabled):hover { opacity: .88; }
+
+  .status {
+    text-align: center; font-size: 13px; color: var(--accent);
+    font-family: var(--mono); margin-top: 10px;
+  }
+
+  /* Results */
+  .results { margin-top: 28px; animation: fadeIn .3s ease; }
+
+  .stats {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 10px; margin-bottom: 22px;
+  }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px 10px; text-align: center;
+  }
+  .stat-card .num { font-size: 28px; font-weight: 800; font-family: var(--mono); }
+  .stat-card .lbl { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+  .section-title {
+    font-size: 12px; font-weight: 700; color: var(--text2);
+    text-transform: uppercase; letter-spacing: 0.06em;
+    font-family: var(--mono); margin-bottom: 10px;
+  }
+
+  .file-row {
+    padding: 10px 14px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 6px;
+    margin-bottom: 6px; display: flex; align-items: center; gap: 10px; font-size: 13px;
+  }
+  .file-row .fname { flex: 1; font-weight: 600; }
+  .badge {
+    display: inline-flex; padding: 2px 8px; border-radius: 4px;
+    font-size: 10px; font-weight: 600; font-family: var(--mono);
+    letter-spacing: 0.03em; text-transform: uppercase;
+  }
+  .badge-blue { color: var(--accent); background: var(--accent-dim); }
+  .badge-yellow { color: var(--yellow); background: rgba(210,153,34,0.1); }
+  .badge-red { color: var(--red); background: var(--red-bg); }
+  .badge-green { color: var(--green); background: var(--green-bg); }
+
+  .dup-card {
+    background: var(--red-bg); border: 1px solid var(--red-border);
+    border-radius: var(--radius); padding: 14px; margin-bottom: 10px;
+  }
+  .dup-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .dup-value {
+    font-family: var(--mono); font-size: 14px;
+    font-weight: 700; color: var(--red); letter-spacing: 0.04em;
+  }
+  .dup-meta { color: var(--hint); font-size: 12px; flex: 1; }
+  .dup-delete-btn {
+    background: rgba(229,83,75,0.12); border: 1px solid rgba(229,83,75,0.3);
+    color: var(--red); font-size: 11px; font-weight: 600; font-family: var(--sans);
+    padding: 3px 10px; border-radius: 4px; cursor: pointer;
+    transition: background .2s, border-color .2s;
+    white-space: nowrap;
+  }
+  .dup-delete-btn:hover {
+    background: rgba(229,83,75,0.25); border-color: var(--red);
+  }
+  .dup-item {
+    display: flex; flex-direction: column; gap: 4px;
+    padding: 8px 10px; background: rgba(0,0,0,.25);
+    border-radius: 4px; margin-bottom: 4px; font-size: 12px;
+  }
+  .dup-item-meta {
+    display: flex; align-items: center; gap: 8px;
+    flex-wrap: wrap;
+  }
+  .dup-item .di-file {
+    color: var(--accent); font-weight: 600; font-size: 11px;
+    word-break: break-all;
+  }
+  .dup-item .di-page {
+    color: var(--hint); font-family: var(--mono); font-size: 11px;
+    white-space: nowrap;
+    padding: 1px 6px; background: rgba(255,255,255,0.04);
+    border-radius: 3px;
+  }
+  .dup-item .di-ctx {
+    color: var(--text2); font-size: 11px; line-height: 1.6;
+    word-break: break-all;
+  }
+
+  /* Format suspicion cards */
+  .format-card {
+    background: var(--orange-bg);
+    border: 1px solid var(--orange-border);
+    border-radius: var(--radius);
+    padding: 14px; margin-bottom: 10px;
+    animation: fadeIn .25s ease;
+  }
+  .format-header {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 10px;
+  }
+  .format-score {
+    font-family: var(--mono); font-size: 14px; font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  .format-files {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 8px 10px; background: rgba(0,0,0,.25);
+    border-radius: 4px; margin-bottom: 10px; font-size: 12px;
+  }
+  .format-file {
+    color: var(--accent); font-weight: 600; font-size: 12px;
+    word-break: break-all; flex: 1; min-width: 160px;
+  }
+  .format-vs {
+    color: var(--orange); font-weight: 700; font-size: 14px;
+    font-family: var(--mono);
+  }
+  .format-matches {
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .format-match-item {
+    display: flex; align-items: flex-start; gap: 8px;
+    padding: 6px 10px; background: rgba(0,0,0,.15);
+    border-radius: 4px; font-size: 12px;
+    flex-wrap: wrap;
+  }
+  .format-match-weight {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 22px; height: 20px; padding: 0 4px;
+    font-size: 10px; font-weight: 700; font-family: var(--mono);
+    border: 1px solid; border-radius: 3px;
+    flex-shrink: 0;
+  }
+  .format-match-type {
+    font-weight: 600; color: var(--text); font-size: 12px;
+  }
+  .format-match-detail {
+    color: var(--hint); font-size: 11px;
+    word-break: break-all; flex: 1; min-width: 0;
+  }
+
+  .all-clear {
+    padding: 28px; text-align: center;
+    background: var(--green-bg); border-radius: var(--radius);
+    border: 1px solid rgba(63,185,80,0.2);
+  }
+  .all-clear .emoji { font-size: 36px; margin-bottom: 8px; }
+  .all-clear .title { font-size: 16px; font-weight: 700; color: var(--green); }
+  .all-clear .desc { font-size: 12px; color: var(--text2); margin-top: 4px; }
+
+  /* AI Report */
+  .ai-report {
+    margin-top: 16px; padding: 18px;
+    background: var(--purple-bg); border: 1px solid var(--purple-border);
+    border-radius: var(--radius); animation: fadeIn .3s ease;
+  }
+  .ai-report-header {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 14px;
+  }
+  .ai-report-header .title {
+    font-size: 13px; font-weight: 700; color: var(--purple);
+    text-transform: uppercase; letter-spacing: 0.06em; font-family: var(--mono);
+  }
+  .ai-report-body {
+    font-size: 13px; line-height: 1.8; color: var(--text);
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .ai-report-body strong, .ai-report-body b { color: var(--purple); }
+  .token-info {
+    margin-top: 14px; padding: 10px 12px;
+    background: rgba(0,0,0,0.2); border-radius: 6px;
+    font-size: 11px; font-family: var(--mono); color: var(--text2);
+    display: flex; gap: 16px; flex-wrap: wrap;
+  }
+  .token-info span { display: flex; align-items: center; gap: 4px; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1><span class="icon">🔍</span> 标书交叉审核</h1>
+    <p>上传标书（PDF/Word）→ 程序匹配身份证号/人名 → AI 分析围标串标风险</p>
+  </header>
+
+  <!-- Upload -->
+  <div class="upload-zone" id="dropZone">
+    <input type="file" id="fileInput" accept=".pdf,.docx,.doc" multiple>
+    <div class="emoji">📁</div>
+    <div class="label">点击或拖拽上传标书</div>
+    <div class="hint">支持 PDF / Word 格式，至少上传 2 份</div>
+  </div>
+  <div class="file-list" id="fileList"></div>
+
+  <!-- Names -->
+  <div class="input-section">
+    <label>待检人名单（可选）</label>
+    <textarea id="namesInput" rows="2" placeholder="张三, 李四, 王五"></textarea>
+    <div class="tip">留空也可以：程序会自动从身份证号附近提取疑似人名</div>
+  </div>
+
+  <!-- OCR Mode -->
+  <div class="input-section" style="margin-top:14px">
+    <label>OCR 识别模式</label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <label class="ocr-mode-opt" data-mode="off">
+        <input type="radio" name="ocrMode" value="off">
+        <span class="ocr-opt-title">关闭</span>
+        <span class="ocr-opt-hint">仅提取可选文字，最快</span>
+      </label>
+      <label class="ocr-mode-opt selected" data-mode="smart">
+        <input type="radio" name="ocrMode" value="smart" checked>
+        <span class="ocr-opt-title">智能</span>
+        <span class="ocr-opt-hint">仅扫描页 OCR</span>
+      </label>
+      <label class="ocr-mode-opt" data-mode="full">
+        <input type="radio" name="ocrMode" value="full">
+        <span class="ocr-opt-title">全量</span>
+        <span class="ocr-opt-hint">所有页 OCR，最慢最彻底</span>
+      </label>
+    </div>
+    <div class="tip">文件中含有扫描件或嵌入图片时，使用"智能"或"全量"可识别其中的身份证号/人名</div>
+  </div>
+
+  <button class="btn btn-primary" id="startBtn" disabled>🚀 开始审核</button>
+  <div class="status" id="status"></div>
+
+  <!-- Results -->
+  <div id="results"></div>
+</div>
+
+<script>
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+const fileListEl = document.getElementById('fileList');
+const startBtn = document.getElementById('startBtn');
+const statusEl = document.getElementById('status');
+const resultsDiv = document.getElementById('results');
+const namesInput = document.getElementById('namesInput');
+
+let files = [];
+let lastCheckData = null; // 保存检测结果供 AI 分析使用
+
+// ─ Upload handling ─
+dropZone.addEventListener('click', (e) => {
+  // 防止点击 input 本身时重复触发
+  if (e.target === fileInput) return;
+  fileInput.click();
+});
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('dragover');
+  addFiles(Array.from(e.dataTransfer.files));
+});
+fileInput.addEventListener('click', e => e.stopPropagation());
+fileInput.addEventListener('change', e => {
+  addFiles(Array.from(e.target.files));
+  fileInput.value = ''; // 重置，允许重复选择同一文件
+});
+
+function addFiles(newFiles) {
+  const allowedExt = ['.pdf', '.docx', '.doc'];
+  newFiles.forEach(f => {
+    const name = f.name.toLowerCase();
+    if (allowedExt.some(ext => name.endsWith(ext))) {
+      files.push(f);
+    }
+  });
+  if (files.length > 0) renderFiles();
+}
+
+function removeFile(idx) {
+  files.splice(idx, 1);
+  renderFiles();
+}
+
+function renderFiles() {
+  fileListEl.innerHTML = files.map((f, i) => `
+    <div class="file-chip">
+      <span>📄</span>
+      <span class="name">${esc(f.name)}</span>
+      <span class="size">${(f.size/1024).toFixed(0)}KB</span>
+      <button class="remove" onclick="removeFile(${i})">×</button>
+    </div>
+  `).join('');
+  startBtn.disabled = files.length < 2;
+  resultsDiv.innerHTML = '';
+  lastCheckData = null;
+}
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+// ─ OCR mode selector click handling ─
+document.querySelectorAll('.ocr-mode-opt').forEach(el => {
+  el.addEventListener('click', () => {
+    document.querySelectorAll('.ocr-mode-opt').forEach(x => x.classList.remove('selected'));
+    el.classList.add('selected');
+    el.querySelector('input').checked = true;
+  });
+});
+
+function getOcrMode() {
+  const checked = document.querySelector('input[name="ocrMode"]:checked');
+  return checked ? checked.value : 'smart';
+}
+
+// ─ Progress panel ─
+function showProgress(initialMsg = '正在上传…') {
+  const html = `
+    <div class="progress-panel" id="progressPanel">
+      <div class="progress-bar-wrap"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="progress-info">
+        <span id="progressStage">${esc(initialMsg)}</span>
+        <span class="pct" id="progressPct">0%</span>
+      </div>
+      <div class="progress-msg" id="progressMsg"></div>
+    </div>
+  `;
+  resultsDiv.innerHTML = html;
+}
+
+function updateProgress(percent, stage, msg) {
+  const bar = document.getElementById('progressBar');
+  const pct = document.getElementById('progressPct');
+  const stageEl = document.getElementById('progressStage');
+  const msgEl = document.getElementById('progressMsg');
+  if (!bar) return;
+  if (percent != null) {
+    bar.style.width = Math.min(100, Math.max(0, percent)) + '%';
+    pct.textContent = Math.round(percent) + '%';
+  }
+  if (stage) stageEl.textContent = stage;
+  if (msg) msgEl.textContent = msg;
+}
+
+// ─ Step 1: Program analysis with SSE progress ─
+startBtn.addEventListener('click', async () => {
+  if (files.length < 2) return;
+  startBtn.disabled = true;
+  statusEl.textContent = '';
+  lastCheckData = null;
+
+  const ocrMode = getOcrMode();
+
+  const fd = new FormData();
+  files.forEach(f => fd.append('files', f));
+  fd.append('names', namesInput.value);
+  fd.append('ocr_mode', ocrMode);
+
+  showProgress(ocrMode === 'off' ? '上传中…' : '上传中… (启用 OCR 将耗费较长时间)');
+  updateProgress(2, '上传文件到服务器', '');
+
+  try {
+    // 1) 提交任务获取 task_id
+    const submitResp = await fetch('/api/check', { method: 'POST', body: fd });
+    const submitData = await safeParseJson(submitResp);
+    if (!submitResp.ok || !submitData.task_id) {
+      throw new Error(submitData.error || '任务提交失败');
+    }
+
+    const taskId = submitData.task_id;
+    updateProgress(5, '任务已提交，开始处理', '');
+
+    // 2) 订阅 SSE 进度
+    const result = await new Promise((resolve, reject) => {
+      const es = new EventSource('/api/progress/' + taskId);
+      let resultData = null;
+      let timeoutHandle = null;
+
+      function resetTimeout() {
+        if (timeoutHandle) clearTimeout(timeoutHandle);
+        // 10 分钟无任何事件（含心跳）才视为超时，OCR 大文件需要很长时间
+        timeoutHandle = setTimeout(() => {
+          es.close();
+          reject(new Error('处理超时，服务端超过 10 分钟无响应'));
+        }, 600000);
+      }
+      resetTimeout();
+
+      // 监听心跳也重置超时（EventSource 的 comment 不会触发 onmessage，需要额外处理）
+      // 但 SSE 标准中 `: heartbeat` 注释不触发 onmessage，只要连接活着浏览器就不会报错
+      // 所以这里主要靠后端 10s 间隔推心跳来保持 TCP 连接
+
+      es.onmessage = (ev) => {
+        resetTimeout();
+        let payload;
+        try { payload = JSON.parse(ev.data); } catch { return; }
+
+        if (payload.type === 'heartbeat') {
+          // 心跳事件，只重置超时，不做其他处理
+          return;
+        }
+
+        if (payload.type === 'progress') {
+          const d = payload.data;
+          let stageText = '处理中…';
+          if (d.stage === 'file') stageText = `正在处理文件 ${d.file_index}/${d.total_files}`;
+          else if (d.stage === 'extract') stageText = '提取文本中…';
+          else if (d.stage === 'ocr') stageText = 'OCR 识别中…';
+          else if (d.stage === 'fingerprint') stageText = '提取格式指纹…';
+          else if (d.stage === 'matching') stageText = '交叉比对中…';
+          else if (d.stage === 'complete') stageText = '完成！';
+          updateProgress(d.percent, stageText, d.msg || '');
+        } else if (payload.type === 'result') {
+          // 兼容旧协议：result 事件单独发送
+          resultData = payload.data;
+        } else if (payload.type === 'done') {
+          es.close();
+          if (timeoutHandle) clearTimeout(timeoutHandle);
+          const doneData = payload.data || {};
+          if (doneData.error) {
+            reject(new Error(doneData.error));
+          } else if (doneData.result) {
+            // 新协议：result 直接附带在 done 事件里
+            resolve(doneData.result);
+          } else if (resultData) {
+            resolve(resultData);
+          } else {
+            reject(new Error('任务完成但未收到结果'));
+          }
+        }
+      };
+
+      es.onerror = () => {
+        es.close();
+        if (timeoutHandle) clearTimeout(timeoutHandle);
+        if (resultData) {
+          resolve(resultData);
+        } else {
+          reject(new Error('进度连接中断'));
+        }
+      };
+    });
+
+    lastCheckData = result;
+    renderResults(result);
+    statusEl.textContent = '';
+  } catch (e) {
+    const panel = document.getElementById('progressPanel');
+    if (panel) panel.remove();
+    statusEl.textContent = '❌ ' + e.message;
+  } finally {
+    startBtn.disabled = files.length < 2;
+  }
+});
+
+// 安全解析 JSON：如果服务端返回了 HTML 错误页，提取可读信息而不是崩掉
+async function safeParseJson(resp) {
+  const text = await resp.text();
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    // 不是 JSON，大概率是 HTML 错误页
+    const snippet = text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+    return {
+      error: `服务端返回非 JSON 响应 (HTTP ${resp.status})：${snippet || '未知错误，请查看服务端控制台日志'}`
+    };
+  }
+}
+
+// ─ Step 2: AI analysis (only duplicates) ─
+async function runAiAnalysis() {
+  if (Object.keys(filteredDuplicates).length === 0) return;
+
+  const aiBtn = document.getElementById('aiBtnMain');
+  const aiResultDiv = document.getElementById('aiResult');
+  aiBtn.disabled = true;
+  aiBtn.textContent = '🤖 AI 分析中…请稍候';
+  aiResultDiv.innerHTML = '<div style="text-align:center;color:var(--purple);font-size:13px;padding:20px">⏳ 正在将重复片段发送给 AI 分析，不会传入完整文档…</div>';
+
+  try {
+    const resp = await fetch('/api/ai-analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        duplicates: filteredDuplicates,
+        task_id: lastCheckData ? (lastCheckData.task_id || '') : '',
+      }),
+    });
+
+    const data = await safeParseJson(resp);
+
+    if (!resp.ok) {
+      throw new Error(data.error || `AI 分析失败 (HTTP ${resp.status})`);
+    }
+
+    renderAiResult(data, aiResultDiv);
+  } catch (e) {
+    aiResultDiv.innerHTML = `<div class="ai-report">
+      <div style="color:var(--red);font-size:13px">❌ ${esc(e.message)}</div>
+    </div>`;
+  } finally {
+    aiBtn.disabled = false;
+    aiBtn.textContent = '🤖 AI 深度分析围标串标风险';
+  }
+}
+
+function renderAiResult(data, container) {
+  // 简单的 markdown-like 渲染
+  let html = data.analysis
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/__(.*?)__/g, '<strong>$1</strong>');
+
+  let tokenHtml = '';
+  if (data.actual_input_tokens || data.actual_output_tokens) {
+    tokenHtml = `<div class="token-info">
+      <span>📥 输入 ${data.actual_input_tokens ?? '?'} tokens</span>
+      <span>📤 输出 ${data.actual_output_tokens ?? '?'} tokens</span>
+      <span>📝 Prompt ${data.prompt_chars ?? '?'} 字符</span>
+      <span>💡 仅发送了重复片段，未传入完整文档</span>
+    </div>`;
+  }
+
+  container.innerHTML = `<div class="ai-report">
+    <div class="ai-report-header">
+      <span style="font-size:18px">🤖</span>
+      <span class="title">AI 围标串标风险分析</span>
+    </div>
+    <div class="ai-report-body">${html}</div>
+    ${tokenHtml}
+  </div>`;
+}
+
+// ─ Render results ─
+function maskId(id) {
+  return id.slice(0, 6) + '******' + id.slice(-4);
+}
+
+// 经过人工筛选后的重复项（删除误判后的）
+let filteredDuplicates = {};
+
+function removeDupCard(key) {
+  // 先做淡出动画
+  const card = document.getElementById('dup-' + encodeURIComponent(key));
+  if (card) {
+    card.style.transition = 'opacity .25s, max-height .3s, padding .3s, margin .3s';
+    card.style.opacity = '0';
+    card.style.maxHeight = '0';
+    card.style.padding = '0';
+    card.style.marginBottom = '0';
+    card.style.overflow = 'hidden';
+    setTimeout(() => {
+      delete filteredDuplicates[key];
+      renderDuplicatesSection();
+    }, 280);
+  } else {
+    delete filteredDuplicates[key];
+    renderDuplicatesSection();
+  }
+}
+
+function renderDuplicatesSection() {
+  const container = document.getElementById('dupContainer');
+  if (!container) return;
+
+  const keys = Object.keys(filteredDuplicates);
+  let html = '';
+
+  if (keys.length > 0) {
+    html += `<div class="section-title" style="color:var(--red);margin-top:20px">
+      ⚠ 待确认重复项（${keys.length} 项）
+      <span style="color:var(--hint);font-weight:400;text-transform:none;letter-spacing:0">— 可删除误判项，筛选后再进行 AI 分析</span>
+    </div>`;
+
+    for (const [value, items] of Object.entries(filteredDuplicates)) {
+      const isId = /^\d{17}[\dXx]$/i.test(value);
+      const uniqueFiles = [...new Set(items.map(i => i.file_name))];
+
+      html += `<div class="dup-card" id="dup-${encodeURIComponent(value)}">
+        <div class="dup-header">
+          <span class="badge badge-red">${isId ? '身份证重复' : '姓名重复'}</span>
+          <span class="dup-value">${isId ? maskId(value) : esc(value)}</span>
+          <span class="dup-meta">出现在 ${uniqueFiles.length} 个标书中</span>
+          <button class="dup-delete-btn" onclick="removeDupCard('${value.replace(/'/g, "\\'")}')" title="删除此项（误判）">
+            ✕ 移除
+          </button>
+        </div>`;
+
+      items.forEach(it => {
+        html += `<div class="dup-item">
+          <div class="dup-item-meta">
+            <span class="di-file">📄 ${esc(it.file_name)}</span>
+            <span class="di-page">P${it.page}</span>
+          </div>
+          <div class="di-ctx">${esc(it.context)}</div>
+        </div>`;
+      });
+
+      html += '</div>';
+    }
+
+    // AI button
+    html += `
+      <button class="btn btn-ai" id="aiBtnMain" onclick="runAiAnalysis()">
+        🤖 AI 深度分析围标串标风险
+      </button>
+      <div style="font-size:12px;color:var(--hint);margin-top:8px;text-align:center;padding:0 10px">
+        将筛选后的 ${keys.length} 项重复记录发给 AI 分析，不传入完整标书文档
+      </div>
+      <div id="aiResult"></div>
+    `;
+  } else {
+    html += `<div class="all-clear" style="margin-top:20px">
+      <div class="emoji">✅</div>
+      <div class="title">所有重复项已移除</div>
+      <div class="desc">经人工审核，所有检出项均为误判</div>
+    </div>`;
+  }
+
+  container.innerHTML = html;
+}
+
+function renderResults(data) {
+  const dupCount = data.duplicate_count;
+  const totalIds = data.files.reduce((s, f) => s + f.id_count, 0);
+  const totalNames = data.files.reduce((s, f) => s + f.name_count, 0);
+
+  // 初始化可编辑的重复项副本
+  filteredDuplicates = JSON.parse(JSON.stringify(data.duplicates));
+
+  let html = '<div class="results">';
+
+  // Stats
+  html += '<div class="stats">';
+  html += `<div class="stat-card"><div class="num" style="color:var(--accent)">${totalIds}</div><div class="lbl">身份证号</div></div>`;
+  html += `<div class="stat-card"><div class="num" style="color:var(--yellow)">${totalNames}</div><div class="lbl">人名匹配</div></div>`;
+  html += `<div class="stat-card"><div class="num" style="color:${dupCount > 0 ? 'var(--red)' : 'var(--green)'}">${dupCount}</div><div class="lbl">跨标书重复</div></div>`;
+  html += '</div>';
+
+  if (data.auto_names_found > 0 || data.total_ocr_pages > 0) {
+    const parts = [];
+    if (data.auto_names_found > 0) parts.push(`自动识别 ${data.auto_names_found} 个疑似人名`);
+    if (data.total_ocr_pages > 0) parts.push(`OCR 识别 ${data.total_ocr_pages} 个扫描页/图片`);
+    html += `<div style="font-size:12px;color:var(--hint);margin-bottom:16px;text-align:center;padding:8px 12px;background:rgba(255,255,255,0.02);border-radius:6px">${parts.join(' · ')}</div>`;
+  }
+
+  // Per-file
+  html += '<div class="section-title">各标书检出</div>';
+  data.files.forEach(f => {
+    html += `<div class="file-row">
+      <span class="fname">${esc(f.file_name)}</span>
+      <span style="color:var(--hint);font-size:11px;font-family:var(--mono)">${f.page_count}页</span>
+      ${f.error
+        ? '<span class="badge badge-red">解析失败</span>'
+        : `<span class="badge badge-blue">证件 ${f.id_count}</span>
+           <span class="badge badge-yellow">人名 ${f.name_count}</span>
+           ${f.ocr_pages > 0 ? `<span class="badge" style="color:#A78BFA;background:rgba(167,139,250,0.12)">OCR ${f.ocr_pages}页</span>` : ''}`}
+    </div>`;
+  });
+
+  // Format similarity suspicions
+  const fsList = data.format_suspicions || [];
+  if (fsList.length > 0) {
+    html += `<div class="section-title" style="color:var(--orange);margin-top:20px">
+      🎨 格式雷同嫌疑（${fsList.length} 对）
+      <span style="color:var(--hint);font-weight:400;text-transform:none;letter-spacing:0">— 不同公司使用相同模板可能构成串标</span>
+    </div>`;
+
+    fsList.forEach(s => {
+      const scoreColor = s.score >= 80 ? 'var(--red)' : (s.score >= 60 ? 'var(--orange)' : 'var(--yellow)');
+      const scoreLabel = s.score >= 80 ? '高风险' : (s.score >= 60 ? '中风险' : '低风险');
+
+      html += `<div class="format-card">
+        <div class="format-header">
+          <span class="badge" style="color:${scoreColor};background:${scoreColor === 'var(--red)' ? 'var(--red-bg)' : 'rgba(247,147,30,0.12)'}">${scoreLabel}</span>
+          <span class="format-score" style="color:${scoreColor}">相似度 ${s.score}%</span>
+        </div>
+        <div class="format-files">
+          <span class="format-file">📄 ${esc(s.file_a)}</span>
+          <span class="format-vs">↔</span>
+          <span class="format-file">📄 ${esc(s.file_b)}</span>
+        </div>
+        <div class="format-matches">`;
+      s.matches.forEach(m => {
+        const weightColor = m.weight === '高' ? 'var(--red)' : (m.weight === '中' ? 'var(--orange)' : 'var(--hint)');
+        html += `<div class="format-match-item">
+          <span class="format-match-weight" style="color:${weightColor};border-color:${weightColor}">${m.weight}</span>
+          <span class="format-match-type">${esc(m.type)}</span>
+          <span class="format-match-detail">${esc(m.detail)}</span>
+        </div>`;
+      });
+      html += `</div></div>`;
+    });
+  }
+
+  // Duplicates container (rendered separately so delete can re-render)
+  html += '<div id="dupContainer"></div>';
+  html += '</div>';
+  resultsDiv.innerHTML = html;
+
+  // Render duplicates into the container
+  renderDuplicatesSection();
+}
+</script>
+</body>
+</html>

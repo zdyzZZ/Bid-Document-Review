@@ -1,0 +1,28 @@
+# Tesseract 版本依赖（轻量 CPU 版）
+# 安装命令: pip install -r requirements-tesseract.txt
+#
+# 注意：本版本除 Python 包外，还需要先安装 Tesseract 二进制及中文语言包：
+#   Windows: https://github.com/UB-Mannheim/tesseract/wiki  （安装时勾选 Chinese - Simplified）
+#   macOS:   brew install tesseract tesseract-lang
+#   Ubuntu:  sudo apt install tesseract-ocr tesseract-ocr-chi-sim
+
+# Web 框架
+Flask>=2.3.0
+Werkzeug>=2.3.0
+
+# 文档解析
+pdfplumber>=0.10.0
+python-docx>=1.0.0
+
+# 中文人名提取
+jieba>=0.42.1
+
+# 图像与 HTTP
+Pillow>=10.0.0
+requests>=2.31.0
+
+# MySQL 客户端
+PyMySQL>=1.1.0
+
+# Tesseract Python 绑定
+pytesseract>=0.3.10
